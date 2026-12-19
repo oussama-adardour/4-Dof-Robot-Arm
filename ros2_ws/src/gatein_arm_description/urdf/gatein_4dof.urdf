@@ -1,0 +1,323 @@
+<?xml version="1.0"?>
+<!--
+  gatein_4dof.urdf — Standalone CAD-verified URDF for GateIn 4-DOF Articulated Arm
+  Directly matched to GateIn_4Axis_Articulated.STEP and Rev 2/Rev 3 Mass Properties:
+    - d1   = 0.150 m (01_Base_Plate 0.050 m + 03_Shoulder_Column 0.100 m)
+    - L2   = 0.300 m (04_Upper_Arm_300: twin 10x64 mm 6061-T6 plates + 11_Elbow_Drive 0.8 kg)
+    - L3   = 0.250 m (05_Forearm_250: twin 9x50 mm 6061-T6 plates + 12_Wrist_Drive 0.4 kg)
+    - L4   = 0.050 m (Wrist pivot -> 08_Steel_Cylinder base inside 07_Gripper_Block V-jaws)
+    - Lcyl = 0.100 m (08_Steel_Cylinder: Ø63.68 x 100 mm, 2.500 kg AISI 1045 steel)
+
+  Sign Convention (Matches Standard DH in kinematics.js 1-to-1):
+    - Joint 1 rotates about +Z (base yaw)
+    - Joints 2, 3, 4 rotate about -Y so positive pitch lifts +X toward +Z!
+    - At [0, 0, 0, 0], arm stretches along +X at Z=0.150 m:
+      Flange O4=(0.600, 0, 0.150), Cylinder COM=(0.650, 0, 0.150), Tip TCP=(0.700, 0, 0.150).
+-->
+<robot name="gatein_4dof_arm">
+
+  <!-- Materials -->
+  <material name="base_alu"><color rgba="0.28 0.33 0.41 1.0"/></material>
+  <material name="alu_6061"><color rgba="0.78 0.82 0.88 1.0"/></material>
+  <material name="drive_dark"><color rgba="0.12 0.16 0.23 1.0"/></material>
+  <material name="gripper_orange"><color rgba="0.97 0.45 0.09 1.0"/></material>
+  <material name="steel_1045"><color rgba="0.22 0.74 0.97 1.0"/></material>
+
+  <!-- World Anchor -->
+  <link name="world"/>
+
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- A1: 01_Base_Plate (210 x 180 x 50 mm) + 09_Yaw_Drive -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <mass value="3.50"/>
+      <inertia ixx="0.0102" ixy="0" ixz="0" iyy="0.0136" iyz="0" izz="0.0223"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.009" rpy="0 0 0"/>
+      <geometry><box size="0.210 0.180 0.018"/></geometry>
+      <material name="base_alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.034" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.059" length="0.032"/></geometry>
+      <material name="base_alu"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <geometry><box size="0.210 0.180 0.050"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Joint 1: Base Yaw (theta1) -->
+  <joint name="joint_1_base_yaw" type="revolute">
+    <parent link="base_link"/>
+    <child link="shoulder_column_link"/>
+    <origin xyz="0 0 0.050" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="30.0" velocity="2.0"/>
+    <dynamics damping="0.8" friction="0.2"/>
+  </joint>
+
+  <!-- A2: 02_Yaw_Turntable + 03_Shoulder_Column (100 mm height -> Shoulder pivot at Z=0.150 m) + 10_Shoulder_Drive -->
+  <link name="shoulder_column_link">
+    <inertial>
+      <origin xyz="0 -0.015 0.065" rpy="0 0 0"/>
+      <mass value="2.20"/>
+      <inertia ixx="0.0042" ixy="0" ixz="0" iyy="0.0040" iyz="0" izz="0.0038"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.008" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.062" length="0.016"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.054" rpy="0 0 0"/>
+      <geometry><box size="0.080 0.088 0.092"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- 10_Shoulder_Drive envelope (64 x 64 x 80 mm) -->
+    <visual>
+      <origin xyz="0 -0.083 0.100" rpy="0 0 0"/>
+      <geometry><box size="0.064 0.080 0.064"/></geometry>
+      <material name="drive_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.050" rpy="0 0 0"/>
+      <geometry><box size="0.080 0.088 0.100"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Joint 2: Shoulder Pitch (theta2, rotates +X toward +Z around -Y) -->
+  <joint name="joint_2_shoulder_pitch" type="revolute">
+    <parent link="shoulder_column_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 0.100" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.5236" upper="2.8798" effort="60.0" velocity="1.5"/>
+    <dynamics damping="1.5" friction="0.4"/>
+  </joint>
+
+  <!-- A3: 04_Upper_Arm_300 (6061-T6 twin plates + webs, L2=0.300 m) + 11_Elbow_Drive (0.8 kg at x=0.300) -->
+  <link name="upper_arm_link">
+    <inertial>
+      <!-- Combined mass: ~1.15 kg 6061-T6 link (at x=0.150) + 0.80 kg elbow drive (at x=0.300) -> 1.95 kg @ x=0.212 m -->
+      <origin xyz="0.212 0 0" rpy="0 0 0"/>
+      <mass value="1.95"/>
+      <inertia ixx="0.0022" ixy="0" ixz="0" iyy="0.0185" iyz="0" izz="0.0188"/>
+    </inertial>
+    <!-- Twin 10x64 mm side plates at Y=+-27 mm -->
+    <visual>
+      <origin xyz="0.150 0.027 0" rpy="0 0 0"/>
+      <geometry><box size="0.330 0.010 0.064"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <visual>
+      <origin xyz="0.150 -0.027 0" rpy="0 0 0"/>
+      <geometry><box size="0.330 0.010 0.064"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- Internal stiffening webs -->
+    <visual>
+      <origin xyz="0.150 0 0.0215" rpy="0 0 0"/>
+      <geometry><box size="0.213 0.044 0.005"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <visual>
+      <origin xyz="0.150 0 -0.0215" rpy="0 0 0"/>
+      <geometry><box size="0.213 0.044 0.005"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- 11_Elbow_Drive (56 x 56 x 70 mm) -->
+    <visual>
+      <origin xyz="0.300 0.067 0" rpy="0 0 0"/>
+      <geometry><box size="0.056 0.070 0.056"/></geometry>
+      <material name="drive_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0.150 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.330 0.064 0.064"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Joint 3: Elbow Pitch (theta3) -->
+  <joint name="joint_3_elbow_pitch" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0.300 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-2.7053" upper="2.7053" effort="30.0" velocity="2.0"/>
+    <dynamics damping="1.0" friction="0.3"/>
+  </joint>
+
+  <!-- A4: 05_Forearm_250 (6061-T6 twin plates + webs, L3=0.250 m) + 12_Wrist_Drive (0.4 kg at x=0.250) -->
+  <link name="forearm_link">
+    <inertial>
+      <!-- Combined mass: ~0.68 kg 6061-T6 link (at x=0.125) + 0.40 kg wrist drive (at x=0.250) -> 1.08 kg @ x=0.171 m -->
+      <origin xyz="0.171 0 0" rpy="0 0 0"/>
+      <mass value="1.08"/>
+      <inertia ixx="0.0009" ixy="0" ixz="0" iyy="0.0078" iyz="0" izz="0.0080"/>
+    </inertial>
+    <!-- Twin 9x50 mm side plates at Y=+-17.5 mm -->
+    <visual>
+      <origin xyz="0.125 0.0175 0" rpy="0 0 0"/>
+      <geometry><box size="0.275 0.009 0.050"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <visual>
+      <origin xyz="0.125 -0.0175 0" rpy="0 0 0"/>
+      <geometry><box size="0.275 0.009 0.050"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- Internal stiffening webs -->
+    <visual>
+      <origin xyz="0.125 0 0.0165" rpy="0 0 0"/>
+      <geometry><box size="0.163 0.026 0.005"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <visual>
+      <origin xyz="0.125 0 -0.0165" rpy="0 0 0"/>
+      <geometry><box size="0.163 0.026 0.005"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- 12_Wrist_Drive (42 x 42 x 52 mm) -->
+    <visual>
+      <origin xyz="0.250 0.048 0" rpy="0 0 0"/>
+      <geometry><box size="0.042 0.052 0.042"/></geometry>
+      <material name="drive_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0.125 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.275 0.044 0.050"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Joint 4: Wrist Pitch (theta4) -->
+  <joint name="joint_4_wrist_pitch" type="revolute">
+    <parent link="forearm_link"/>
+    <child link="gripper_link"/>
+    <origin xyz="0.250 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-2.6180" upper="2.6180" effort="10.0" velocity="2.5"/>
+    <dynamics damping="0.4" friction="0.1"/>
+  </joint>
+
+  <!-- A5a: 06_Wrist_Pitch_Carrier (0.0981 kg) + 07_Gripper_Block (Rev 2 conservative 0.500 kg w/ jaw actuator) -->
+  <link name="gripper_link">
+    <inertial>
+      <!-- Matches Rev 2 conservative wrist torque: 0.50 kg @ 0.0444 m -> 0.218 Nm (+ 2.453 Nm cylinder = 2.67 Nm!) -->
+      <origin xyz="0.0444 0 0" rpy="0 0 0"/>
+      <mass value="0.500"/>
+      <inertia ixx="0.0004" ixy="0" ixz="0" iyy="0.0003" iyz="0" izz="0.0005"/>
+    </inertial>
+    <!-- 06_Wrist_Pitch_Carrier neck (0 -> 33 mm) -->
+    <visual>
+      <origin xyz="0.0165 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.033 0.022 0.018"/></geometry>
+      <material name="alu_6061"/>
+    </visual>
+    <!-- 07_Gripper_Block base + V-jaws (33 -> 66 mm) -->
+    <visual>
+      <origin xyz="0.0375 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.009 0.039 0.087"/></geometry>
+      <material name="gripper_orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0.054 0 0.0345" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.036 0.015"/></geometry>
+      <material name="gripper_orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0.054 0 -0.0345" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.036 0.015"/></geometry>
+      <material name="gripper_orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0.045 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.040 0.039 0.087"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Fixed Joint to 08_Steel_Cylinder Base (L4 = 50 mm past wrist pivot) -->
+  <joint name="fixed_cylinder_joint" type="fixed">
+    <parent link="gripper_link"/>
+    <child link="steel_cylinder_link"/>
+    <origin xyz="0.050 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- A5b: 08_Steel_Cylinder (Ø63.68 x 100 mm, 2.500 kg AISI 1045 steel, COM at x=0.050 -> 100 mm past wrist!) -->
+  <link name="steel_cylinder_link">
+    <inertial>
+      <origin xyz="0.050 0 0" rpy="0 0 0"/>
+      <mass value="2.500"/>
+      <!-- Exact solid cylinder inertia: Ixx = 0.5*m*r^2, Iyy = Izz = (1/12)*m*(3*r^2 + h^2) -->
+      <inertia ixx="0.001267" ixy="0" ixz="0" iyy="0.002717" iyz="0" izz="0.002717"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.050 0 0" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.03184" length="0.100"/></geometry>
+      <material name="steel_1045"/>
+    </visual>
+    <collision>
+      <origin xyz="0.050 0 0" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.03184" length="0.100"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Fixed Tool Center Point (TCP) at Cylinder Bottom Insertion Tip (+100 mm past cylinder base = 150 mm past wrist) -->
+  <joint name="fixed_tcp_joint" type="fixed">
+    <parent link="steel_cylinder_link"/>
+    <child link="cylinder_tcp"/>
+    <origin xyz="0.100 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="cylinder_tcp"/>
+
+  <!-- ros2_control hardware interface for Gazebo (gz_ros2_control) -->
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="joint_1_base_yaw">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="joint_2_shoulder_pitch">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="joint_3_elbow_pitch">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="joint_4_wrist_pitch">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find gatein_arm_description)/config/gatein_controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference="steel_cylinder_link">
+    <mu1>0.35</mu1>
+    <mu2>0.35</mu2>
+  </gazebo>
+
+</robot>

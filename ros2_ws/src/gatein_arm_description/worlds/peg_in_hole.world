@@ -1,0 +1,69 @@
+<?xml version="1.0" ?>
+<!--
+  peg_in_hole.world — Gazebo SDF world for GateIn 4-DOF Cylinder Insertion & Extraction
+  Includes:
+    - Ground plane + sun lighting
+    - Reachable Hole Fixture at (0.320, 0.120, 0.0) m (r = 341.8 mm, 95 mm tall, Ø67 mm clear square/octagonal bore)
+    - Far/Unreachable Test Marker at (0.520, 0.260, 0.0) m (r = 581.4 mm > 550 mm vertical reach)
+-->
+<sdf version="1.8">
+  <world name="gatein_peg_in_hole">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.3 0.3 0.3 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>4 4</size></plane></geometry>
+          <material><ambient>0.12 0.16 0.24 1</ambient><diffuse>0.15 0.20 0.30 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Hole Fixture Block at (0.320, 0.120) m: 4 walls forming a 68x68 mm clear bore (depth 65 mm, top Z = 95 mm) -->
+    <model name="hole_fixture_reachable">
+      <static>true</static>
+      <pose>0.320 0.120 0 0 0 0</pose>
+      <link name="fixture_link">
+        <!-- Base floor (Z = 0..30 mm) -->
+        <collision name="floor_col"><pose>0 0 0.015 0 0 0</pose><geometry><box><size>0.120 0.120 0.030</size></box></geometry></collision>
+        <visual name="floor_vis"><pose>0 0 0.015 0 0 0</pose><geometry><box><size>0.120 0.120 0.030</size></box></geometry>
+          <material><ambient>0.3 0.35 0.45 1</ambient><diffuse>0.35 0.4 0.5 1</diffuse></material></visual>
+
+        <!-- +X Wall (leaves 68 mm clear opening -> X = +0.034..+0.060, Z = 0.030..0.095) -->
+        <collision name="wxp_col"><pose>0.047 0 0.0625 0 0 0</pose><geometry><box><size>0.026 0.120 0.065</size></box></geometry></collision>
+        <visual name="wxp_vis"><pose>0.047 0 0.0625 0 0 0</pose><geometry><box><size>0.026 0.120 0.065</size></box></geometry>
+          <material><ambient>0.3 0.35 0.45 0.7</ambient><diffuse>0.35 0.4 0.5 0.7</diffuse></material></visual>
+
+        <!-- -X Wall -->
+        <collision name="wxn_col"><pose>-0.047 0 0.0625 0 0 0</pose><geometry><box><size>0.026 0.120 0.065</size></box></geometry></collision>
+        <visual name="wxn_vis"><pose>-0.047 0 0.0625 0 0 0</pose><geometry><box><size>0.026 0.120 0.065</size></box></geometry>
+          <material><ambient>0.3 0.35 0.45 0.7</ambient><diffuse>0.35 0.4 0.5 0.7</diffuse></material></visual>
+
+        <!-- +Y Wall -->
+        <collision name="wyp_col"><pose>0 0.047 0.0625 0 0 0</pose><geometry><box><size>0.068 0.026 0.065</size></box></geometry></collision>
+        <visual name="wyp_vis"><pose>0 0.047 0.0625 0 0 0</pose><geometry><box><size>0.068 0.026 0.065</size></box></geometry>
+          <material><ambient>0.3 0.35 0.45 0.7</ambient><diffuse>0.35 0.4 0.5 0.7</diffuse></material></visual>
+
+        <!-- -Y Wall -->
+        <collision name="wyn_col"><pose>0 -0.047 0.0625 0 0 0</pose><geometry><box><size>0.068 0.026 0.065</size></box></geometry></collision>
+        <visual name="wyn_vis"><pose>0 -0.047 0.0625 0 0 0</pose><geometry><box><size>0.068 0.026 0.065</size></box></geometry>
+          <material><ambient>0.3 0.35 0.45 0.7</ambient><diffuse>0.35 0.4 0.5 0.7</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

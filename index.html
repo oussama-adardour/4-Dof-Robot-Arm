@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GateIn 4-DOF Industrial Robotic Arm — FK &amp; IK Kinematics Demo</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>GateIn 4-DOF Robotic Arm — CAD-Matched Kinematics Demo</h1>
+      <div class="subtitle">Standard DH · d₁=150 · L₂=300 · L₃=250 · L₄=50 mm + Ø63.7×100 mm AISI 1045 Steel Cylinder (2.5 kg)</div>
+    </div>
+    <div class="header-controls">
+      <label><input type="checkbox" id="toggle-frames" checked /> DH Frames</label>
+      <label><input type="checkbox" id="toggle-workspace" checked /> Reach Rings</label>
+      <button class="btn-sm" id="cam-iso">Iso</button>
+      <button class="btn-sm" id="cam-side">Side</button>
+      <button class="btn-sm" id="cam-top">Top</button>
+      <button class="btn-sm" id="clear-trail">Clear Path</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="viewport-wrap">
+      <div id="viewport"></div>
+
+      <div class="hud-overlay">
+        <div class="hud-top">
+          <span class="hud-title">Cylinder Tip Pose (TCP)</span>
+          <span id="status-badge" class="badge badge-ok">REACHABLE</span>
+        </div>
+        <div class="hud-grid">
+          <span>X:</span><strong id="hud-x">0.0 mm</strong>
+          <span>Y:</span><strong id="hud-y">0.0 mm</strong>
+          <span>Z:</span><strong id="hud-z">0.0 mm</strong>
+          <span>Radius r:</span><strong id="hud-r">0.0 mm</strong>
+          <span>Pitch φ:</span><strong id="hud-phi">-90.0°</strong>
+        </div>
+      </div>
+
+      <div class="frame-legend">
+        <span><span class="axis-x">X</span> Red</span>
+        <span><span class="axis-y">Y</span> Green</span>
+        <span><span class="axis-z">Z</span> Blue (Joint Axis)</span>
+        <span>Green Pad: Start Station · Cyan Block: Target Hole · Cyan Ring: 550 mm Vertical Reach</span>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-ik">IK &amp; Task</button>
+        <button class="tab-btn" data-tab="tab-fk">FK Joints</button>
+        <button class="tab-btn" data-tab="tab-mat">Matrices &amp; DH</button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- TAB 1: IK & Peg-in-Hole Task -->
+        <div id="tab-ik" class="tab-panel active">
+          <div class="card">
+            <h2>1. Initial Gripper Position (Start Pad)</h2>
+            <div class="ik-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="field">
+                <label for="start-x">Start X (mm)</label>
+                <input id="start-x" type="number" step="10" value="250" />
+              </div>
+              <div class="field">
+                <label for="start-y">Start Y (mm)</label>
+                <input id="start-y" type="number" step="10" value="250" />
+              </div>
+              <div class="field">
+                <label for="start-z">Start Z (mm)</label>
+                <input id="start-z" type="number" step="10" value="185" />
+              </div>
+            </div>
+            <button id="btn-go-start" class="btn-sm" style="width:100%;margin-top:8px;">Park Gripper at Start Station</button>
+          </div>
+
+          <div class="card">
+            <h2>2. Target Hole &amp; Insertion Cycle (90° Transfer)</h2>
+            <div class="ik-grid">
+              <div class="field">
+                <label for="ik-x">Hole / Tip X (mm)</label>
+                <input id="ik-x" type="number" step="5" value="280" />
+              </div>
+              <div class="field">
+                <label for="ik-y">Hole / Tip Y (mm)</label>
+                <input id="ik-y" type="number" step="5" value="-280" />
+              </div>
+              <div class="field">
+                <label for="ik-z">Cylinder Tip Z (mm)</label>
+                <input id="ik-z" type="number" step="5" value="155" />
+              </div>
+              <div class="field">
+                <label for="ik-phi">Tool Pitch φ (deg)</label>
+                <input id="ik-phi" type="number" step="5" value="-90" />
+              </div>
+            </div>
+            <div class="field" style="margin-top:8px;">
+              <label>Quick Target Hole Presets</label>
+              <div class="preset-row" style="grid-template-columns: repeat(2, 1fr);">
+                <button class="btn-sm hole-preset" data-x="280" data-y="-280">90° Transfer (280, -280)</button>
+                <button class="btn-sm hole-preset" data-x="380" data-y="-180">Right (380, -180)</button>
+                <button class="btn-sm hole-preset" data-x="450" data-y="195">Outer (450, 195)</button>
+                <button class="btn-sm hole-preset" data-x="520" data-y="-260">Far Fail (520, -260)</button>
+              </div>
+            </div>
+            <div class="field" style="margin-top:8px;">
+              <label for="elbow-select">Elbow Branch</label>
+              <select id="elbow-select">
+                <option value="up" selected>Elbow-Up (Recommended for Vertical Insertion)</option>
+                <option value="down">Elbow-Down</option>
+              </select>
+            </div>
+            <button id="btn-play-cycle" class="btn-primary">▶ Play Insert &amp; Extract Cycle</button>
+            <button id="btn-play-fail-retry" class="btn-warn">⚠ Demo: Out-of-Reach Fail &amp; Retry</button>
+            <div id="cycle-phase" class="cycle-phase">Ready above hole (Z = 155 mm, φ = −90°)</div>
+          </div>
+
+          <div class="card">
+            <h2>Closed-Form IK Step-by-Step</h2>
+            <div id="ik-steps-box"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Forward Kinematics -->
+        <div id="tab-fk" class="tab-panel">
+          <div class="card">
+            <h2>Forward Kinematics Joint Controls</h2>
+            <div class="slider-row">
+              <div class="slider-label"><span>θ₁ Base Yaw</span><strong id="j1-val">0.0°</strong></div>
+              <input id="j1-slider" type="range" min="-180" max="180" step="0.5" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label"><span>θ₂ Shoulder Pitch</span><strong id="j2-val">0.0°</strong></div>
+              <input id="j2-slider" type="range" min="-30" max="165" step="0.5" value="55" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label"><span>θ₃ Elbow Pitch</span><strong id="j3-val">0.0°</strong></div>
+              <input id="j3-slider" type="range" min="-155" max="155" step="0.5" value="-80" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label"><span>θ₄ Wrist Pitch</span><strong id="j4-val">0.0°</strong></div>
+              <input id="j4-slider" type="range" min="-150" max="150" step="0.5" value="-65" />
+            </div>
+            <div class="preset-row">
+              <button class="btn-sm" id="pose-ready">Hole Ready</button>
+              <button class="btn-sm" id="pose-home">CAD Pose</button>
+              <button class="btn-sm" id="pose-zero">Zero (Full Stretch)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Full Matrix Inspector & DH Table -->
+        <div id="tab-mat" class="tab-panel">
+          <div class="card">
+            <h2>Standard DH Table + Cylinder Tool Offset</h2>
+            <table class="dh-table">
+              <thead>
+                <tr><th>Joint</th><th>Role</th><th>θᵢ</th><th>dᵢ (mm)</th><th>aᵢ (mm)</th><th>αᵢ</th></tr>
+              </thead>
+              <tbody id="dh-table-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Inspect Individual, Cumulative &amp; Tool Matrices</h2>
+            <div class="mat-chips">
+              <button class="mat-chip" data-mat="A1">A₁</button>
+              <button class="mat-chip" data-mat="A2">A₂</button>
+              <button class="mat-chip" data-mat="A3">A₃</button>
+              <button class="mat-chip" data-mat="A4">A₄</button>
+              <button class="mat-chip" data-mat="T4_TCP">T₄→TCP</button>
+              <button class="mat-chip" data-mat="T01">T₀¹</button>
+              <button class="mat-chip" data-mat="T02">T₀²</button>
+              <button class="mat-chip" data-mat="T03">T₀³</button>
+              <button class="mat-chip" data-mat="T04">T₀⁴</button>
+              <button class="mat-chip active" data-mat="T0_TCP">T₀→TCP</button>
+            </div>
+            <div id="matrix-display"></div>
+          </div>
+        </div>
+
+        <!-- Always-visible Live TCP Matrix Card -->
+        <div class="card" id="live-t04-card"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
